@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zen Ultrafast Translator</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <img src="../../icons/icon.svg" alt="" class="logo" />
+        <div>
+          <div class="name">Zen Translator</div>
+          <div class="sub" id="engine-pill">Fast Free NMT</div>
+        </div>
+      </div>
+      <nav class="tabs" role="tablist">
+        <button class="tab active" data-tab="main" id="tab-main">Translate</button>
+        <button class="tab" data-tab="settings" id="tab-settings">Settings</button>
+      </nav>
+    </header>
+
+    <!-- MAIN TAB -->
+    <main class="panel active" id="panel-main">
+      <button class="cta" id="btn-full-page">
+        <span class="cta-icon" id="cta-icon">⚡</span>
+        <span class="cta-text" id="cta-text">Translate Full Website</span>
+      </button>
+
+      <div class="status-row" id="status-row" style="display:none;">
+        <span class="status-dot" id="status-dot"></span>
+        <span id="status-text">Ready</span>
+      </div>
+
+      <div class="error-banner" id="error-banner" style="display:none;"></div>
+
+      <div class="field">
+        <label for="target-lang">Target Language</label>
+        <select id="target-lang"></select>
+      </div>
+
+      <div class="field">
+        <label>Full-Page Display Mode</label>
+        <div class="segmented" id="display-mode-group">
+          <button class="seg active" data-mode="replace">Replace In-Place</button>
+          <button class="seg" data-mode="bilingual">Bilingual</button>
+        </div>
+      </div>
+
+      <div class="tips">
+        <div class="tip-row">
+          <span>Selected text</span>
+          <span class="kbd">Right-click → Translate</span>
+        </div>
+        <div class="tip-row">
+          <span>Shortcuts</span>
+          <span><span class="kbd">Alt+T</span> Selection · <span class="kbd">Alt+Shift+T</span> Page</span>
+        </div>
+      </div>
+    </main>
+
+    <!-- SETTINGS TAB -->
+    <section class="panel" id="panel-settings">
+      <div class="field">
+        <label for="engine-select">Translation Engine</label>
+        <select id="engine-select">
+          <option value="vertex-3.1-flash-lite">Vertex AI — Gemini 3.1 Flash Lite (Ultrafast, GCP Credits)</option>
+          <option value="vertex-3.5-flash">Vertex AI — Gemini 3.5 Flash (Higher Accuracy, GCP Credits)</option>
+          <option value="fast-nmt">Fast Free NMT (Zero-Key, ~150 ms)</option>
+        </select>
+      </div>
+
+      <div class="field" id="vertex-key-group">
+        <div class="label-row">
+          <label for="vertex-key">Vertex AI API Key (<code>AQ…</code>)</label>
+          <button class="link-btn" id="toggle-key-vis" type="button">Show</button>
+        </div>
+        <div class="key-row">
+          <input type="password" id="vertex-key" placeholder="Paste GEMINI_API_KEY (AQ...)" autocomplete="off" spellcheck="false" />
+          <button class="mini-btn" id="btn-test-key" type="button">Test</button>
+        </div>
+        <div class="hint" id="test-result">Uses <code>aiplatform.googleapis.com</code> (draws from Google Cloud credits).</div>
+      </div>
+
+      <div class="field">
+        <label for="vi-tone">Vietnamese Tone (Vertex AI)</label>
+        <select id="vi-tone">
+          <option value="natural">Natural / Match Website Tone</option>
+          <option value="casual">Casual / Friendly</option>
+          <option value="polite">Polite / Formal</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <div class="label-row">
+          <label for="concurrency">Parallel Streams</label>
+          <span class="val" id="concurrency-val">6</span>
+        </div>
+        <input type="range" id="concurrency" min="2" max="8" step="1" value="6" />
+      </div>
+
+      <div class="checks">
+        <label class="check">
+          <input type="checkbox" id="chk-dynamic" />
+          <span>Auto-translate dynamic &amp; infinite-scroll content</span>
+        </label>
+        <label class="check">
+          <input type="checkbox" id="chk-fab" />
+          <span>Show mini ⚡ Translate pill when selecting text</span>
+        </label>
+        <label class="check">
+          <input type="checkbox" id="chk-cache" />
+          <span>Enable instant in-memory cache</span>
+        </label>
+      </div>
+
+      <div class="cache-row">
+        <span class="cache-info" id="cache-info">0 cached phrases</span>
+        <button class="mini-btn" id="btn-clear-cache" type="button">Clear Cache</button>
+      </div>
+    </section>
+  </div>
+
+  <script src="../shared/constants.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

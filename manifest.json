@@ -1,0 +1,73 @@
+{
+  "manifest_version": 2,
+  "name": "Zen Ultrafast Translator",
+  "short_name": "ZenTranslate",
+  "version": "1.0.0",
+  "description": "Ultrafast full-website & right-click selection translator for Zen / Firefox, powered by Vertex AI Gemini 3.1 Flash Lite (streaming) and instant NMT.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "zen-ultrafast-translator@kachi.local",
+      "strict_min_version": "109.0"
+    }
+  },
+  "icons": {
+    "48": "icons/icon.svg",
+    "96": "icons/icon.svg",
+    "128": "icons/icon.svg"
+  },
+  "permissions": [
+    "contextMenus",
+    "storage",
+    "activeTab",
+    "tabs",
+    "<all_urls>",
+    "https://aiplatform.googleapis.com/*",
+    "https://translate.googleapis.com/*",
+    "https://texttospeech.googleapis.com/*"
+  ],
+  "background": {
+    "scripts": [
+      "src/shared/constants.js",
+      "src/background/cache.js",
+      "src/background/engines.js",
+      "src/background/background.js"
+    ],
+    "persistent": true
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": [
+        "src/shared/constants.js",
+        "src/content/dom-walker.js",
+        "src/content/popover.js",
+        "src/content/page-translator.js",
+        "src/content/content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "browser_action": {
+    "default_icon": {
+      "48": "icons/icon.svg",
+      "96": "icons/icon.svg"
+    },
+    "default_title": "Zen Ultrafast Translator (Alt+Shift+T)",
+    "default_popup": "src/popup/popup.html"
+  },
+  "commands": {
+    "translate-full-page": {
+      "suggested_key": {
+        "default": "Alt+Shift+T"
+      },
+      "description": "Translate full website or restore original"
+    },
+    "translate-selection": {
+      "suggested_key": {
+        "default": "Alt+T"
+      },
+      "description": "Translate currently selected text"
+    }
+  }
+}

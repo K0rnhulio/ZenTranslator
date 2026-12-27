@@ -1,0 +1,8 @@
+dist/
+node_modules/
+web-ext-artifacts/
+*.xpi
+.env
+local.properties
+.DS_Store
+Thumbs.db
