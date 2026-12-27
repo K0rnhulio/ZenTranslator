@@ -399,6 +399,135 @@
     return { translated: clean, detectedLang };
   }
 
+  /**
+   * Streams a structured webpage summary (or follow-up answer) via Vertex AI Gemini SSE.
+   */
+  async function streamVertexSummary({
+    title,
+    url,
+    text,
+    targetLang = 'en',
+    style = 'keypoints', // 'tldr' | 'keypoints' | 'detailed'
+    question = '',
+    engine,
+    apiKey,
+    viTone,
+    onDelta,
+    signal,
+  }) {
+    if (!apiKey || !apiKey.trim()) {
+      throw new Error(
+        'Summarization requires your Vertex AI API key. Paste your GEMINI_API_KEY (AQ...) in Settings → Test.',
+      );
+    }
+    if (!text || text.trim().length < 20) {
+      throw new Error('Not enough readable text on this page to summarize.');
+    }
+
+    const model = getVertexModelId(engine);
+    const resolvedLang = targetLang === 'auto-en-vi' ? 'en' : targetLang || 'en';
+    const targetName = Shared.getLanguageName(resolvedLang);
+    const toneRule = Shared.getToneInstruction(viTone, resolvedLang);
+
+    let formatInstruction = '';
+    if (question && question.trim()) {
+      formatInstruction = [
+        `Answer the user's specific question about the webpage concisely and accurately in ${targetName}.`,
+        'Base your answer strictly on the webpage content. Cite specific numbers, names, or facts from the article when relevant.',
+        'Use clean markdown (bold key facts, short bullets if helpful).',
+      ].join('\n');
+    } else if (style === 'tldr') {
+      formatInstruction = [
+        `Summarize this webpage in ${targetName} in ultra-brief TL;DR format:`,
+        '- Start with a punchy 2-sentence overview.',
+        '- Follow with 3 crisp bullet points of the most important facts/numbers.',
+        '- Total length under 120 words. Be direct, no filler.',
+      ].join('\n');
+    } else if (style === 'detailed') {
+      formatInstruction = [
+        `Provide a thorough, well-structured summary of this webpage in ${targetName}:`,
+        '### Overview',
+        '2–3 sentence executive summary.',
+        '### Key Findings & Facts',
+        'Bullet points preserving concrete figures, percentages, dates, locations, and quotes/sources.',
+        '### Takeaways & Implications',
+        '2–3 bullet points on why this matters or what comes next.',
+        'Be crisp and scannable with **bold** lead-ins. No fluff or meta-commentary.',
+      ].join('\n');
+    } else {
+      // Default: 'keypoints'
+      formatInstruction = [
+        `Summarize this webpage clearly and concisely in ${targetName}:`,
+        '- First, write a 1–2 sentence **TL;DR** capturing the core news/thesis.',
+        '- Then list 5–7 scannable bullet points with **bold lead-ins**, preserving key numbers, prices, dates, and names.',
+        '- Finish with a single **Bottom Line** takeaway sentence.',
+        'No fluff, no intro like "Here is a summary". Jump straight into the summary.',
+      ].join('\n');
+    }
+
+    const systemText = [
+      'You are an ultrafast, high-signal article reader and summarizer.',
+      formatInstruction,
+      toneRule,
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    const userParts = [];
+    if (title) userParts.push(`Title: ${title}`);
+    if (url) userParts.push(`URL: ${url}`);
+    userParts.push(`\nArticle content:\n${text}`);
+    if (question && question.trim()) {
+      userParts.push(`\nUser question: ${question.trim()}`);
+    }
+
+    const payload = {
+      systemInstruction: {
+        parts: [{ text: systemText }],
+      },
+      contents: [
+        {
+          role: 'user',
+          parts: [{ text: userParts.join('\n') }],
+        },
+      ],
+      generationConfig: {
+        temperature: 0.25,
+        thinkingConfig: {
+          thinkingLevel: 'MINIMAL',
+        },
+      },
+    };
+
+    const endpoint = `${Shared.VERTEX_BASE}/models/${model}:streamGenerateContent?alt=sse`;
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'x-goog-api-key': apiKey.trim(),
+      },
+      body: JSON.stringify(payload),
+      signal,
+    });
+
+    if (!response.ok) {
+      const errRaw = await response.text().catch(() => '');
+      throw new Error(parseVertexError(errRaw, response.status));
+    }
+
+    let fullText = '';
+    await readSseStream(
+      response,
+      (chunk) => {
+        fullText += chunk;
+        onDelta(chunk, fullText);
+      },
+      signal,
+    );
+
+    return fullText.trim();
+  }
+
   async function testVertexConnection({ apiKey, engine }) {
     const started = Date.now();
     let sample = '';
@@ -424,6 +553,7 @@
     getVertexModelId,
     streamVertexBatch,
     streamVertexSelection,
+    streamVertexSummary,
     streamFastNmtBatch,
     streamFastNmtSelection,
     callFastNmtSingle,

@@ -519,6 +519,7 @@
         <span class="label" id="pill-label">Translating…</span>
         <button class="btn" id="pill-orig-btn" title="Instant toggle original / translated">Original</button>
         <button class="btn" id="pill-bi-btn" title="Switch Replace / Bilingual">Bilingual</button>
+        <button class="btn" id="pill-sum-btn" title="Summarize this page (Alt+S)">Summarize</button>
         <button class="close" id="pill-close-btn" title="Restore original & close">×</button>
       `;
       shadow.appendChild(pill);
@@ -537,6 +538,10 @@
         browser.runtime
           .sendMessage({ type: 'SAVE_SETTINGS', patch: { displayMode: nextMode } })
           .catch(() => {});
+      });
+
+      shadow.getElementById('pill-sum-btn').addEventListener('click', () => {
+        window.dispatchEvent(new CustomEvent('zen-translate-request-summary'));
       });
 
       shadow.getElementById('pill-close-btn').addEventListener('click', () => {

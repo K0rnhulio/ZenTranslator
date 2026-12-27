@@ -11,6 +11,9 @@ Ultrafast full-website and right-click selected-text translator extension built 
 - **Right-Click Selection Translation (`Right-Click → Translate Selection` or `Alt+T`)**
   - Draggable, dark-glass **Shadow DOM** floating card anchored beside your selection (works on webpages, `<input>`, `<textarea>`, and iframes).
   - Live token-by-token streaming, inline target-language switcher, **Copy**, **Listen** (read-aloud), **Replace**, and **Original** toggle.
+- **Ultrafast AI Website Summarizer (`Alt+S`, Toolbar Button, or Right-Click → Summarize Full Page / Selection)**
+  - Extracts the main article body cleanly (stripping navs, sidebars, footers, and ads) and streams a scannable summary into a sleek Shadow DOM slide-in reader drawer.
+  - 1-click depth switch (**TL;DR**, **Key Points**, **Detailed**), summary language switcher (defaults to **English** — works on English or foreign articles!), **Copy**, **Listen**, and an inline **"Ask a follow-up question about this page"** bar.
 - **Two Built-In Engines**
   - **Vertex AI — Gemini 3.1 Flash Lite / 3.5 Flash:** Calls `aiplatform.googleapis.com` (`x-goog-api-key`, `thinkingLevel: "MINIMAL"`) so usage draws from Google Cloud billing / credits with natural, context-aware translations.
   - **Fast Free NMT:** Zero-key instant fallback (`translate.googleapis.com`) that works out-of-the-box before adding an API key.

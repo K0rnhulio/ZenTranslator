@@ -11,6 +11,8 @@
   const MENU_IDS = {
     SELECTION: 'zen-translate-selection',
     FULL_PAGE: 'zen-translate-full-page',
+    SUMMARIZE_PAGE: 'zen-summarize-page',
+    SUMMARIZE_SELECTION: 'zen-summarize-selection',
     BILINGUAL: 'zen-toggle-bilingual',
   };
 
@@ -18,6 +20,7 @@
     'src/shared/constants.js',
     'src/content/dom-walker.js',
     'src/content/popover.js',
+    'src/content/summarizer.js',
     'src/content/page-translator.js',
     'src/content/content.js',
   ];
@@ -54,6 +57,7 @@
 
   function rebuildContextMenus() {
     const langLabel = Shared.getLanguageShort(settings.targetLang);
+    const sumLangLabel = Shared.getLanguageShort(settings.summaryLang || 'en');
     browser.contextMenus.removeAll().then(() => {
       browser.contextMenus.create({
         id: MENU_IDS.SELECTION,
@@ -61,9 +65,19 @@
         contexts: ['selection'],
       });
       browser.contextMenus.create({
+        id: MENU_IDS.SUMMARIZE_SELECTION,
+        title: `Summarize Selection → ${sumLangLabel}`,
+        contexts: ['selection'],
+      });
+      browser.contextMenus.create({
         id: MENU_IDS.FULL_PAGE,
         title: `Translate Full Page → ${langLabel}`,
         contexts: ['page', 'frame', 'selection', 'link'],
+      });
+      browser.contextMenus.create({
+        id: MENU_IDS.SUMMARIZE_PAGE,
+        title: `Summarize Full Page → ${sumLangLabel}`,
+        contexts: ['page', 'frame', 'link'],
       });
       browser.contextMenus.create({
         id: MENU_IDS.BILINGUAL,
@@ -119,6 +133,17 @@
           type: 'TOGGLE_FULL_PAGE',
           settings,
         });
+      } else if (info.menuItemId === MENU_IDS.SUMMARIZE_PAGE) {
+        await sendToTabEnsureInjected(tab.id, {
+          type: 'SUMMARIZE_PAGE',
+          settings,
+        });
+      } else if (info.menuItemId === MENU_IDS.SUMMARIZE_SELECTION) {
+        await sendToTabEnsureInjected(tab.id, {
+          type: 'SUMMARIZE_SELECTION',
+          selectionText: info.selectionText || '',
+          settings,
+        });
       } else if (info.menuItemId === MENU_IDS.BILINGUAL) {
         const nextMode = settings.displayMode === 'bilingual' ? 'replace' : 'bilingual';
         await saveSettings({ displayMode: nextMode });
@@ -151,6 +176,11 @@
           selectionText: '',
           settings,
         });
+      } else if (command === 'summarize-page') {
+        await sendToTabEnsureInjected(tab.id, {
+          type: 'SUMMARIZE_PAGE',
+          settings,
+        });
       }
     } catch (err) {
       console.error('[ZenTranslate] Shortcut command failed:', err);
@@ -180,14 +210,132 @@
     return { engine: eng, missingVertexKey: false };
   }
 
-  // Port-based streaming bridge for ultrafast selection & full-page translation
+  // Port-based streaming bridge for ultrafast selection, full-page & summary streaming
   browser.runtime.onConnect.addListener((port) => {
     if (port.name === 'zen-selection-stream') {
       handleSelectionPort(port);
     } else if (port.name === 'zen-page-stream') {
       handlePagePort(port);
+    } else if (port.name === 'zen-summary-stream') {
+      handleSummaryPort(port);
     }
   });
+
+  function handleSummaryPort(port) {
+    let activeController = null;
+    let disconnected = false;
+
+    const safePost = (msg) => {
+      if (!disconnected) {
+        try {
+          port.postMessage(msg);
+        } catch {
+          disconnected = true;
+        }
+      }
+    };
+
+    port.onDisconnect.addListener(() => {
+      disconnected = true;
+      if (activeController) {
+        activeController.abort();
+        activeController = null;
+      }
+    });
+
+    port.onMessage.addListener(async (msg) => {
+      if (msg.type !== 'summarize') return;
+
+      if (activeController) {
+        activeController.abort();
+      }
+      activeController = new AbortController();
+      const signal = activeController.signal;
+
+      const summaryLang = msg.summaryLang || settings.summaryLang || 'en';
+      const style = msg.style || settings.summaryStyle || 'keypoints';
+      const question = (msg.question || '').trim();
+      const runEngine =
+        settings.engine === Shared.ENGINES.VERTEX_FLASH
+          ? Shared.ENGINES.VERTEX_FLASH
+          : Shared.ENGINES.VERTEX_FLASH_LITE;
+
+      const cacheId = msg.cacheKey || msg.url || (msg.text || '').slice(0, 120);
+      const cacheKeyText = `summary|${style}|${cacheId}`;
+
+      if (!question && !msg.forceRefresh && settings.cacheEnabled) {
+        const hit = cache.get(runEngine, summaryLang, settings.viTone, cacheKeyText);
+        if (hit) {
+          safePost({
+            type: 'delta',
+            chunk: hit,
+            fullText: hit,
+            engine: runEngine,
+            summaryLang,
+            style,
+            cached: true,
+          });
+          safePost({
+            type: 'done',
+            fullText: hit,
+            engine: runEngine,
+            summaryLang,
+            style,
+            latencyMs: 0,
+            cached: true,
+          });
+          return;
+        }
+      }
+
+      const started = Date.now();
+      try {
+        const fullText = await Engines.streamVertexSummary({
+          title: msg.title || '',
+          url: msg.url || '',
+          text: msg.text || '',
+          targetLang: summaryLang,
+          style,
+          question,
+          engine: runEngine,
+          apiKey: settings.vertexApiKey,
+          viTone: settings.viTone,
+          signal,
+          onDelta: (chunk, accumulated) => {
+            safePost({
+              type: 'delta',
+              chunk,
+              fullText: accumulated,
+              engine: runEngine,
+              summaryLang,
+              style,
+              cached: false,
+            });
+          },
+        });
+
+        if (!question && settings.cacheEnabled && fullText) {
+          cache.set(runEngine, summaryLang, settings.viTone, cacheKeyText, fullText);
+        }
+
+        safePost({
+          type: 'done',
+          fullText,
+          engine: runEngine,
+          summaryLang,
+          style,
+          latencyMs: Date.now() - started,
+          cached: false,
+        });
+      } catch (err) {
+        if (err?.name === 'AbortError' || disconnected) return;
+        safePost({
+          type: 'error',
+          message: err?.message || 'Summarization failed.',
+        });
+      }
+    });
+  }
 
   function handleSelectionPort(port) {
     let activeController = null;

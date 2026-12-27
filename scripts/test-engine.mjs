@@ -44,6 +44,7 @@ async function main() {
     'src/background/background.js',
     'src/content/dom-walker.js',
     'src/content/popover.js',
+    'src/content/summarizer.js',
     'src/content/page-translator.js',
     'src/content/content.js',
     'src/popup/popup.js',
@@ -173,6 +174,54 @@ async function main() {
   const selMs = Date.now() - st0;
   assert(selOut.trim().length > 0, 'Selection output non-empty');
   console.log(`   OK — Vertex AI selection stream: first token in ${firstChunkMs} ms, done in ${selMs} ms → "${selOut.trim()}"`);
+
+  console.log('5. Live-testing Vertex AI Website Summarizer (SSE streaming in English)...');
+  const sampleUrl = 'https://www.vietnam.vn/en/nguon-cung-chuyen-bien-gia-bat-dong-san-buoc-dau-dieu-chinh-ha-nhiet';
+  let articleText = '';
+  let articleTitle = 'Real estate supply shifts, prices begin to cool down';
+  try {
+    const resp = await fetch(sampleUrl, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+    if (resp.ok) {
+      const html = await resp.text();
+      const titleM = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+      if (titleM) articleTitle = titleM[1].replace(/\s+/g, ' ').trim();
+      const pMatches = [...html.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)]
+        .map((m) => m[1].replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim())
+        .filter((t) => t.length >= 40);
+      articleText = pMatches.join('\n').slice(0, 12000);
+    }
+  } catch {
+    // Fallback sample if offline
+  }
+  if (articleText.length < 200) {
+    articleText =
+      'Vietnam real estate market is seeing improved housing supply in major cities like Hanoi and Ho Chi Minh City as legal bottlenecks ease. Increased new launches have helped stabilize prices and caused initial cooling in several apartment segments after prolonged rapid increases.';
+  }
+
+  const sumT0 = Date.now();
+  let sumFirstMs = null;
+  let summaryOut = '';
+  await Engines.streamVertexSummary({
+    title: articleTitle,
+    url: sampleUrl,
+    text: articleText,
+    targetLang: 'en',
+    style: 'keypoints',
+    engine: Shared.ENGINES.VERTEX_FLASH_LITE,
+    apiKey: vertexKey,
+    viTone: 'natural',
+    onDelta: (_chunk, full) => {
+      if (sumFirstMs === null) sumFirstMs = Date.now() - sumT0;
+      summaryOut = full;
+    },
+  });
+  const sumTotalMs = Date.now() - sumT0;
+  assert(summaryOut.trim().length > 80, 'Summary output non-empty');
+  console.log(`   OK — Vertex AI summary (${articleText.length} chars input): first token in ${sumFirstMs} ms, done in ${sumTotalMs} ms:`);
+  console.log('--- SAMPLE SUMMARY ---');
+  console.log(summaryOut.trim());
+  console.log('----------------------');
+
   console.log('\nALL TESTS PASSED!');
 }
 

@@ -2,8 +2,8 @@
   "manifest_version": 2,
   "name": "Zen Ultrafast Translator",
   "short_name": "ZenTranslate",
-  "version": "1.0.0",
-  "description": "Ultrafast full-website & right-click selection translator for Zen / Firefox, powered by Vertex AI Gemini 3.1 Flash Lite (streaming) and instant NMT.",
+  "version": "1.1.0",
+  "description": "Ultrafast full-website translator, right-click selection translator, and AI article summarizer for Zen / Firefox, powered by Vertex AI Gemini 3.1 Flash Lite and instant NMT.",
   "browser_specific_settings": {
     "gecko": {
       "id": "zen-ultrafast-translator@kachi.local",
@@ -41,6 +41,7 @@
         "src/shared/constants.js",
         "src/content/dom-walker.js",
         "src/content/popover.js",
+        "src/content/summarizer.js",
         "src/content/page-translator.js",
         "src/content/content.js"
       ],
@@ -68,6 +69,12 @@
         "default": "Alt+T"
       },
       "description": "Translate currently selected text"
+    },
+    "summarize-page": {
+      "suggested_key": {
+        "default": "Alt+S"
+      },
+      "description": "Summarize current webpage"
     }
   }
 }

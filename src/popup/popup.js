@@ -15,6 +15,8 @@
     },
     enginePill: document.getElementById('engine-pill'),
     btnFullPage: document.getElementById('btn-full-page'),
+    btnSummarize: document.getElementById('btn-summarize'),
+    btnSummarizeText: document.getElementById('btn-summarize-text'),
     ctaIcon: document.getElementById('cta-icon'),
     ctaText: document.getElementById('cta-text'),
     statusRow: document.getElementById('status-row'),
@@ -22,6 +24,7 @@
     statusText: document.getElementById('status-text'),
     errorBanner: document.getElementById('error-banner'),
     targetLang: document.getElementById('target-lang'),
+    summaryLang: document.getElementById('summary-lang'),
     displayButtons: document.querySelectorAll('#display-mode-group .seg'),
     engineSelect: document.getElementById('engine-select'),
     vertexKey: document.getElementById('vertex-key'),
@@ -44,6 +47,13 @@
     opt.value = lang.code;
     opt.textContent = `${lang.name} — ${lang.native}`;
     el.targetLang.appendChild(opt);
+
+    if (lang.code !== 'auto-en-vi') {
+      const sOpt = document.createElement('option');
+      sOpt.value = lang.code;
+      sOpt.textContent = `${lang.name} — ${lang.native}`;
+      el.summaryLang.appendChild(sOpt);
+    }
   }
 
   // Tab switching
@@ -69,6 +79,9 @@
   function renderUI(cacheSize = 0) {
     el.enginePill.textContent = engineDisplayLabel(currentSettings);
     el.targetLang.value = currentSettings.targetLang;
+    const sumLang = currentSettings.summaryLang || 'en';
+    el.summaryLang.value = sumLang;
+    el.btnSummarizeText.textContent = `Summarize Page (${Shared.getLanguageName(sumLang)})`;
     el.engineSelect.value = currentSettings.engine;
     el.vertexKey.value = currentSettings.vertexApiKey || '';
     el.viTone.value = currentSettings.viTone || 'natural';
@@ -160,6 +173,34 @@
     }
   });
 
+  // Summarize full page button
+  el.btnSummarize.addEventListener('click', async () => {
+    showError('');
+    if (activeTabId === null) return;
+    if (!(currentSettings.vertexApiKey || '').trim()) {
+      // Switch straight to Settings so user can paste their Vertex API key
+      el.tabs.forEach((b) => b.classList.toggle('active', b.dataset.tab === 'settings'));
+      el.panels.main.classList.remove('active');
+      el.panels.settings.classList.add('active');
+      el.testResult.className = 'hint err';
+      el.testResult.textContent = 'Paste your Vertex AI API key (AQ...) to use Summarize.';
+      el.vertexKey.focus();
+      return;
+    }
+
+    const res = await browser.runtime.sendMessage({
+      type: 'POPUP_ACTION',
+      tabId: activeTabId,
+      action: 'SUMMARIZE_PAGE',
+    });
+
+    if (!res?.ok) {
+      showError(res?.error || 'Cannot summarize this tab.');
+      return;
+    }
+    setTimeout(() => window.close(), 100);
+  });
+
   // Target language change
   el.targetLang.addEventListener('change', async () => {
     await savePatch({ targetLang: el.targetLang.value });
@@ -242,6 +283,7 @@
     }
   });
 
+  el.summaryLang.addEventListener('change', () => savePatch({ summaryLang: el.summaryLang.value }));
   el.viTone.addEventListener('change', () => savePatch({ viTone: el.viTone.value }));
   el.concurrency.addEventListener('input', () => {
     el.concurrencyVal.textContent = el.concurrency.value;

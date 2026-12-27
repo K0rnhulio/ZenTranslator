@@ -34,6 +34,8 @@
     engine: ENGINES.FAST_NMT, // Automatically upgrades to VERTEX_FLASH_LITE when user saves a Vertex API key
     vertexApiKey: '',
     targetLang: 'en',
+    summaryLang: 'en', // Default summarize language: English
+    summaryStyle: 'keypoints', // 'tldr' | 'keypoints' | 'detailed'
     displayMode: 'replace', // 'replace' | 'bilingual'
     viTone: 'natural', // 'natural' | 'casual' | 'polite'
     concurrency: 6,

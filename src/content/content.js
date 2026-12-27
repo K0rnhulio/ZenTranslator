@@ -5,7 +5,9 @@
   window.__ZEN_TRANSLATE_CONTENT_LOADED__ = true;
 
   const Shared = globalThis.ZenTranslateShared;
+  const { extractArticleContent } = globalThis.ZenTranslateDom;
   const Popover = new globalThis.ZenTranslatePopover();
+  const Summarizer = new globalThis.ZenTranslateSummarizer();
   const Page = new globalThis.ZenTranslatePage();
 
   let currentSettings = { ...Shared.DEFAULT_SETTINGS };
@@ -134,6 +136,15 @@
     });
   }
 
+  window.addEventListener('zen-translate-request-summary', () => {
+    const article = extractArticleContent(24000);
+    Summarizer.open({
+      article,
+      summaryLang: currentSettings.summaryLang || 'en',
+      style: currentSettings.summaryStyle || 'keypoints',
+    });
+  });
+
   browser.runtime.onMessage.addListener((msg) => {
     if (!msg || !msg.type) return undefined;
 
@@ -145,6 +156,36 @@
       case 'TRANSLATE_SELECTION':
         triggerSelectionTranslate(msg.selectionText || '', msg.settings);
         return Promise.resolve({ ok: true });
+
+      case 'SUMMARIZE_PAGE': {
+        const article = extractArticleContent(24000);
+        Summarizer.open({
+          article,
+          summaryLang: msg.summaryLang || currentSettings.summaryLang || 'en',
+          style: msg.summaryStyle || currentSettings.summaryStyle || 'keypoints',
+        });
+        return Promise.resolve({ ok: true });
+      }
+
+      case 'SUMMARIZE_SELECTION': {
+        const sel = captureSelection(msg.selectionText || '');
+        const text = sel.text;
+        if (!text) return Promise.resolve({ ok: false, error: 'No text selected.' });
+        const wordCount = (text.match(/\S+/g) || []).length;
+        Summarizer.open({
+          article: {
+            title: document.title || 'Selected Text',
+            url: window.location.href,
+            text,
+            wordCount,
+            readMinutes: Math.max(1, Math.round(wordCount / 220)),
+            isSelection: true,
+          },
+          summaryLang: msg.summaryLang || currentSettings.summaryLang || 'en',
+          style: msg.summaryStyle || currentSettings.summaryStyle || 'keypoints',
+        });
+        return Promise.resolve({ ok: true });
+      }
 
       case 'TOGGLE_FULL_PAGE':
         return Promise.resolve({ ok: true, state: Page.toggle(currentSettings) });

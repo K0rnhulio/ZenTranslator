@@ -29,6 +29,11 @@
         <span class="cta-text" id="cta-text">Translate Full Website</span>
       </button>
 
+      <button class="cta secondary" id="btn-summarize">
+        <span class="cta-icon">✦</span>
+        <span class="cta-text" id="btn-summarize-text">Summarize Page (English)</span>
+      </button>
+
       <div class="status-row" id="status-row" style="display:none;">
         <span class="status-dot" id="status-dot"></span>
         <span id="status-text">Ready</span>
@@ -52,11 +57,11 @@
       <div class="tips">
         <div class="tip-row">
           <span>Selected text</span>
-          <span class="kbd">Right-click → Translate</span>
+          <span class="kbd">Right-click → Translate / Summarize</span>
         </div>
         <div class="tip-row">
           <span>Shortcuts</span>
-          <span><span class="kbd">Alt+T</span> Selection · <span class="kbd">Alt+Shift+T</span> Page</span>
+          <span><span class="kbd">Alt+T</span> Sel · <span class="kbd">Alt+Shift+T</span> Page · <span class="kbd">Alt+S</span> Sum</span>
         </div>
       </div>
     </main>
@@ -82,6 +87,11 @@
           <button class="mini-btn" id="btn-test-key" type="button">Test</button>
         </div>
         <div class="hint" id="test-result">Uses <code>aiplatform.googleapis.com</code> (draws from Google Cloud credits).</div>
+      </div>
+
+      <div class="field">
+        <label for="summary-lang">Default Summary Language</label>
+        <select id="summary-lang"></select>
       </div>
 
       <div class="field">

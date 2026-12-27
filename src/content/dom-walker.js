@@ -465,9 +465,163 @@
     }
   }
 
+  const NOISE_SELECTORS = [
+    'script',
+    'style',
+    'noscript',
+    'iframe',
+    'svg',
+    'canvas',
+    'nav',
+    'footer',
+    'aside',
+    '[role="navigation"]',
+    '[role="banner"]',
+    '[role="contentinfo"]',
+    '[role="complementary"]',
+    '[data-zen-translate-ui]',
+    '[data-zen-bilingual]',
+    '.sidebar',
+    '.comments',
+    '#comments',
+    '.related-posts',
+    '.related-articles',
+    '.advertisement',
+    '.ad',
+    '.ads',
+    '.cookie-banner',
+  ].join(',');
+
+  /**
+   * Extracts the main readable article text from the current page for summarization.
+   * Prefers semantic article/main containers, falls back to paragraph-density scoring.
+   */
+  function extractArticleContent(maxChars = 24000) {
+    const title = (document.title || '').trim();
+    const url = window.location.href;
+
+    const candidates = [];
+    const primarySelectors = [
+      'article',
+      'main',
+      '[role="main"]',
+      '.article-content',
+      '.article-body',
+      '.post-content',
+      '.entry-content',
+      '.story-body',
+      '.detail-content',
+      '.content-detail',
+    ];
+
+    for (const sel of primarySelectors) {
+      document.querySelectorAll(sel).forEach((el) => {
+        if (!el.closest('[data-zen-translate-ui]')) {
+          candidates.push(el);
+        }
+      });
+    }
+
+    // Score candidates by total paragraph text length
+    let bestRoot = null;
+    let bestScore = 0;
+
+    const scoreEl = (el) => {
+      const blocks = el.querySelectorAll('p, h1, h2, h3, li, blockquote');
+      let len = 0;
+      for (const b of blocks) {
+        if (b.closest(NOISE_SELECTORS)) continue;
+        const t = (b.innerText || '').trim();
+        if (t.length >= 25) len += t.length;
+      }
+      return len;
+    };
+
+    for (const el of candidates) {
+      const s = scoreEl(el);
+      if (s > bestScore) {
+        bestScore = s;
+        bestRoot = el;
+      }
+    }
+
+    // Fallback: score parent containers of all <p> elements if semantic root was weak
+    if (bestScore < 350 && document.body) {
+      const parentScores = new Map();
+      document.querySelectorAll('p').forEach((p) => {
+        if (p.closest(NOISE_SELECTORS)) return;
+        const len = (p.innerText || '').trim().length;
+        if (len < 30) return;
+        const parent = p.parentElement;
+        if (!parent || parent === document.body) return;
+        parentScores.set(parent, (parentScores.get(parent) || 0) + len);
+        if (parent.parentElement && parent.parentElement !== document.body) {
+          parentScores.set(
+            parent.parentElement,
+            (parentScores.get(parent.parentElement) || 0) + len * 0.6,
+          );
+        }
+      });
+      for (const [el, s] of parentScores.entries()) {
+        if (s > bestScore) {
+          bestScore = s;
+          bestRoot = el;
+        }
+      }
+    }
+
+    const root = bestRoot || document.body;
+    const chunks = [];
+    const seen = new Set();
+
+    if (root) {
+      const nodes = root.querySelectorAll('h1, h2, h3, h4, p, li, blockquote, figcaption');
+      for (const el of nodes) {
+        if (el.closest(NOISE_SELECTORS)) continue;
+        // Avoid duplicating text when nested (e.g. p inside blockquote or li)
+        if (el.tagName === 'LI' && el.querySelector('p')) continue;
+        const text = (el.innerText || el.textContent || '')
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (text.length < 15 || seen.has(text)) continue;
+        seen.add(text);
+
+        if (/^H[1-4]$/.test(el.tagName)) {
+          chunks.push(`\n## ${text}`);
+        } else if (el.tagName === 'LI') {
+          chunks.push(`- ${text}`);
+        } else {
+          chunks.push(text);
+        }
+      }
+    }
+
+    let bodyText = chunks.join('\n').trim();
+    if (bodyText.length < 180 && document.body) {
+      // Fallback for non-standard pages (e.g. div-heavy apps)
+      bodyText = (document.body.innerText || '').replace(/\n{3,}/g, '\n\n').trim();
+    }
+
+    const wordCount = (bodyText.match(/\S+/g) || []).length;
+    const truncated = bodyText.length > maxChars;
+    if (truncated) {
+      bodyText = bodyText.slice(0, maxChars) + '\n[...article truncated for speed]';
+    }
+
+    return {
+      title,
+      url,
+      text: bodyText,
+      wordCount,
+      readMinutes: Math.max(1, Math.round(wordCount / 220)),
+      truncated,
+    };
+  }
+
   global.ZenTranslateDom = {
     DomExtractor,
     isTranslatableText,
     removeBilingualStyle,
+    extractArticleContent,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
